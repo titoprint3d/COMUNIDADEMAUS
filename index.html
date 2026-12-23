@@ -77,7 +77,15 @@
 
       <!-- ---- Panel ASIGNAR (admin) ---- -->
       <div id="panel-asignar" class="panel hidden">
-        <h2 class="section-title">Asignar un rango a un vendedor</h2>
+        <h2 class="section-title">Asignar tanda (20 números)</h2>
+        <div class="card">
+          <p class="muted">Tildá los vendedores y asignales una <strong>tanda de 20</strong> números (los más bajos disponibles). Máximo <strong>40</strong> por vendedor (2 tandas).</p>
+          <div id="tanda-lista" class="check-list"></div>
+          <button id="btn-tanda" class="btn btn-primary">➕ Asignar +20 a los seleccionados</button>
+          <p id="tanda-msg" class="muted"></p>
+        </div>
+
+        <h2 class="section-title">Asignar un rango manual (avanzado)</h2>
         <div class="card form-row">
           <label>Vendedor
             <select id="asig-vendedor"></select>

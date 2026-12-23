@@ -98,6 +98,14 @@ body{
 .block{margin-bottom:12px}
 .search{width:100%; padding:11px; border:1px solid var(--borde); border-radius:10px; font-size:1rem; margin-bottom:8px}
 
+/* ---------- Lista con tildes (tandas) ---------- */
+.check-list{display:flex; flex-direction:column; gap:6px; margin:10px 0}
+.check-row{display:flex; align-items:center; gap:10px; padding:9px 12px; border:1px solid var(--borde); border-radius:10px; cursor:pointer}
+.check-row input{width:18px; height:18px}
+.check-row .cr-nombre{flex:1; font-weight:600}
+.check-row.lleno{opacity:.55; background:#f7f8fb}
+.modal-grid{max-height:48vh; overflow:auto; grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
+
 /* ---------- Carrito ---------- */
 .cart-bar{
   position:fixed; left:0; right:0; bottom:0; z-index:6;
