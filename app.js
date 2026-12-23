@@ -15,6 +15,10 @@
   const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
   const { PDFDocument, StandardFonts, rgb } = window.PDFLib;
 
+  // Reglas de asignación por tandas
+  const TANDA = 20;              // números por tanda
+  const MAX_POR_VENDEDOR = 40;   // tope por vendedor (2 tandas)
+
   // ---------- Estado ----------
   const state = {
     user: null,
@@ -585,10 +589,86 @@
     `;
 
     renderVentasGlobal();
+    renderTandaLista();
 
     // config
     $("#cfg-nombre").value = state.rifa.nombre || "";
     $("#cfg-precio").value = state.rifa.precio || 0;
+  }
+
+  // ---- Asignación por tandas (multi-selección de vendedores) ----
+  async function contarAsignados(id) {
+    const { count } = await sb.from("numeros")
+      .select("id", { count: "exact", head: true }).eq("asignado_a", id);
+    return count || 0;
+  }
+
+  async function renderTandaLista() {
+    const cont = $("#tanda-lista");
+    if (!state.vendedores.length) { cont.innerHTML = `<p class="muted">No hay vendedores registrados.</p>`; return; }
+    cont.innerHTML = `<p class="muted">Cargando...</p>`;
+    const counts = await Promise.all(state.vendedores.map((v) => contarAsignados(v.id)));
+    cont.innerHTML = state.vendedores.map((v, i) => {
+      const c = counts[i];
+      const lleno = c >= MAX_POR_VENDEDOR;
+      return `<label class="check-row ${lleno ? "lleno" : ""}">
+        <input type="checkbox" value="${v.id}" ${lleno ? "disabled" : ""} />
+        <span class="cr-nombre">${escapeHtml(v.nombre || v.id)}</span>
+        <span class="muted small">${c}/${MAX_POR_VENDEDOR}${lleno ? " · completo" : ""}</span>
+      </label>`;
+    }).join("");
+  }
+
+  $("#btn-tanda").addEventListener("click", async () => {
+    const ids = $$("#tanda-lista input:checked").map((i) => i.value);
+    const msg = $("#tanda-msg");
+    if (!ids.length) { msg.textContent = "Tildá al menos un vendedor."; return; }
+    msg.textContent = "Asignando...";
+    const resumen = [];
+    for (const id of ids) {
+      const actual = await contarAsignados(id);
+      const cupo = Math.min(TANDA, MAX_POR_VENDEDOR - actual);
+      const nombre = nombreVendedor(id);
+      if (cupo <= 0) { resumen.push(`${nombre}: ya tiene el máximo`); continue; }
+      const { data: libres, error: e1 } = await sb.from("numeros")
+        .select("id").eq("estado", "disponible").order("numero").limit(cupo);
+      if (e1) { msg.textContent = "Error: " + e1.message; return; }
+      if (!libres.length) { resumen.push(`${nombre}: no quedan números libres`); continue; }
+      const asignIds = libres.map((x) => x.id);
+      const { error: e2 } = await sb.from("numeros")
+        .update({ estado: "asignado", asignado_a: id }).in("id", asignIds);
+      if (e2) { msg.textContent = "Error: " + e2.message; return; }
+      resumen.push(`${nombre}: +${asignIds.length}`);
+    }
+    msg.textContent = "Listo → " + resumen.join(" · ");
+    await refrescarTodo();
+    renderTandaLista();
+  });
+
+  // ---- Ver los números de un vendedor (admin) ----
+  async function verNumerosVendedor(id, nombre) {
+    openModal(`<h3>Números de ${escapeHtml(nombre)}</h3><p class="muted">Cargando...</p>`);
+    const { data, error } = await sb.from("numeros").select("*").eq("asignado_a", id).order("numero");
+    if (error) { $("#modal-body").innerHTML = `<p class="error">Error: ${escapeHtml(error.message)}</p>`; return; }
+    const nums = data || [];
+    const vend = nums.filter((n) => n.estado === "vendido").length;
+    const grid = nums.map((n) =>
+      `<button class="cell ${n.estado}" data-id="${n.id}">${fmtNum(n.numero)}</button>`).join("");
+    openModal(`
+      <h3>Números de ${escapeHtml(nombre)}</h3>
+      <p class="muted">${nums.length} asignados · ${vend} vendidos · ${nums.length - vend} disponibles</p>
+      <div class="legend"><span><i class="dot disponible"></i> Disponible</span><span><i class="dot vendido"></i> Vendido</span></div>
+      <div class="grid modal-grid">${grid || '<p class="muted">Sin números asignados.</p>'}</div>
+      <p class="muted small">Tocá un número vendido para ver el comprador.</p>
+    `);
+    const g = $("#modal-body .grid");
+    if (g) g.addEventListener("click", (e) => {
+      const b = e.target.closest(".cell");
+      if (!b) return;
+      const n = nums.find((x) => x.id === Number(b.dataset.id));
+      if (n && n.estado === "vendido")
+        toast(`${fmtNum(n.numero)} → ${n.comprador_nombre || "-"} (${n.comprador_telefono || "-"})`);
+    });
   }
 
   function renderListaVendedores() {
@@ -603,10 +683,13 @@
             <div class="muted small">Vendidos: ${vend}</div>
           </div>
           <div class="venta-actions">
+            <button class="btn btn-sm" data-ver="${v.id}" data-nombre="${escapeHtml(v.nombre || v.id)}">Ver números</button>
             <button class="btn btn-sm" data-rol="${v.id}">${v.rol === "admin" ? "Quitar admin" : "Hacer admin"}</button>
           </div>
         </div>`;
     }).join("");
+    $$("#vendedores-list [data-ver]").forEach((b) => b.addEventListener("click", () =>
+      verNumerosVendedor(b.dataset.ver, b.dataset.nombre)));
     $$("#vendedores-list [data-rol]").forEach((b) => b.addEventListener("click", async () => {
       const id = b.dataset.rol;
       const v = state.vendedores.find((x) => x.id === id);
