@@ -845,13 +845,15 @@
     return ganadores;
   }
 
-  function animarReel(numeroGanador, soloVendidos) {
+  // --- Reel a pantalla completa ---
+  function animarReelStage(numeroGanador, soloVendidos) {
     return new Promise((resolve) => {
-      const wrap = $("#reel-wrap");
-      const reel = $("#reel");
+      const wrap = $("#stage-reel-wrap");
+      const reel = $("#stage-reel");
       wrap.classList.remove("hidden");
+      reel.classList.remove("reel-flash");
 
-      const total = 55, winIdx = total - 6;
+      const total = 60, winIdx = total - 6;
       const randomNum = () => soloVendidos && state.ventasGlobal.length
         ? state.ventasGlobal[Math.floor(Math.random() * state.ventasGlobal.length)].numero
         : Math.floor(Math.random() * 10000);
@@ -865,47 +867,109 @@
 
       const CELL = reel.children[0].getBoundingClientRect().width;
       const viewport = wrap.clientWidth;
-      const jitter = (Math.random() - 0.5) * CELL * 0.5;
-      const dest = -(winIdx * CELL - viewport / 2 + CELL / 2 + jitter);
+      const dest = -(winIdx * CELL - viewport / 2 + CELL / 2);
 
-      reel.style.transition = "transform 4.8s cubic-bezier(0.10, 0.82, 0.12, 1)";
+      reel.style.transition = "transform 5.2s cubic-bezier(0.08, 0.85, 0.12, 1)";
       reel.style.transform = `translateX(${dest}px)`;
 
       let done = false;
-      const finish = () => { if (done) return; done = true; reel.removeEventListener("transitionend", finish); resolve(); };
+      const finish = () => {
+        if (done) return; done = true;
+        reel.removeEventListener("transitionend", finish);
+        reel.classList.add("reel-flash");
+        resolve();
+      };
       reel.addEventListener("transitionend", finish);
-      setTimeout(finish, 5200);
+      setTimeout(finish, 5600);
     });
   }
 
-  function mostrarGanadores(gs) {
-    const cont = $("#sorteo-ganadores");
-    cont.innerHTML = `<h3 class="ganador-title">🎉 ${gs.length > 1 ? "Ganadores" : "¡Ganador!"} 🎉</h3>` +
-      gs.map((g, i) => `
-        <div class="ganador" style="animation-delay:${i * 0.12}s">
-          <div class="ganador-num">${fmtNum(g.numero)}</div>
-          <div class="ganador-info">
-            ${g.nombre
-              ? `<div class="ganador-nombre">${escapeHtml(g.nombre)}</div>
-                 <div class="muted small">${escapeHtml(g.tel || "")}${g.vendedor ? " · vendió " + escapeHtml(g.vendedor) : ""}</div>`
-              : `<div class="muted">Número sin vender</div>`}
-          </div>
-        </div>`).join("");
+  function cuentaRegresiva() {
+    return new Promise((resolve) => {
+      const el = $("#stage-count");
+      const seq = ["3", "2", "1", "¡YA!"];
+      let i = 0;
+      el.classList.remove("hidden");
+      const tick = () => {
+        if (i >= seq.length) { el.classList.add("hidden"); el.textContent = ""; resolve(); return; }
+        el.textContent = seq[i];
+        el.style.animation = "none"; void el.offsetWidth; el.style.animation = "countpop .55s ease-out";
+        i++; setTimeout(tick, 560);
+      };
+      tick();
+    });
   }
 
-  $("#btn-sortear").addEventListener("click", async () => {
-    const btn = $("#btn-sortear");
+  function lluviaPapelitos() {
+    if (!window.confetti) return;
+    const colores = ["#7A1E1F", "#ffb703", "#ffffff", "#e23b3b"];
+    window.confetti({ particleCount: 180, spread: 110, startVelocity: 45, origin: { y: 0.45 }, colors: colores });
+    const fin = Date.now() + 2600;
+    (function frame() {
+      window.confetti({ particleCount: 5, angle: 60, spread: 70, origin: { x: 0 }, colors: colores });
+      window.confetti({ particleCount: 5, angle: 120, spread: 70, origin: { x: 1 }, colors: colores });
+      if (Date.now() < fin) requestAnimationFrame(frame);
+    })();
+  }
+
+  function mostrarGanadorStage(g, totalG, idx) {
+    const w = $("#stage-winner");
+    w.classList.remove("show");
+    w.innerHTML = `
+      <div class="win-label">🎉 ${totalG > 1 ? "Ganador " + (idx + 1) + " de " + totalG : "¡Ganador!"} 🎉</div>
+      <div class="win-num">${fmtNum(g.numero)}</div>
+      ${g.nombre
+        ? `<div class="win-nombre">${escapeHtml(g.nombre)}</div>
+           <div class="win-sub">${escapeHtml(g.tel || "")}${g.vendedor ? " · vendió " + escapeHtml(g.vendedor) : ""}</div>`
+        : `<div class="win-sub">Número sin vender</div>`}
+    `;
+    void w.offsetWidth;
+    w.classList.add("show");
+  }
+
+  function abrirStage() {
+    $("#stage-rifa").textContent = state.rifa.nombre || "Rifa";
+    $("#stage-sub").textContent = "";
+    $("#stage-winner").innerHTML = "";
+    $("#stage-controls").innerHTML = "";
+    $("#stage-reel-wrap").classList.add("hidden");
+    $("#sorteo-stage").classList.remove("hidden");
+  }
+  function cerrarStage() { $("#sorteo-stage").classList.add("hidden"); }
+  $("#stage-close").addEventListener("click", cerrarStage);
+
+  async function revelarSiguiente() {
+    const s = state._sorteo;
+    const g = s.ganadores[s.idx];
+    $("#stage-winner").classList.remove("show");
+    $("#stage-winner").innerHTML = "";
+    $("#stage-controls").innerHTML = "";
+    $("#stage-sub").textContent = s.ganadores.length > 1 ? "Sorteando " + (s.idx + 1) + " de " + s.ganadores.length + "..." : "";
+    await cuentaRegresiva();
+    await animarReelStage(g.numero, s.soloVendidos);
+    $("#stage-sub").textContent = "";
+    mostrarGanadorStage(g, s.ganadores.length, s.idx);
+    lluviaPapelitos();
+    const ctrl = $("#stage-controls");
+    if (s.idx < s.ganadores.length - 1) {
+      ctrl.innerHTML = `<button id="stage-next" class="btn btn-primary btn-lg">Siguiente ganador ▶</button>`;
+      $("#stage-next").addEventListener("click", () => { s.idx++; revelarSiguiente(); });
+    } else {
+      ctrl.innerHTML = `<button id="stage-fin" class="btn btn-primary btn-lg">Finalizar</button>`;
+      $("#stage-fin").addEventListener("click", cerrarStage);
+    }
+  }
+
+  $("#btn-sortear").addEventListener("click", () => {
     const cant = Math.max(1, parseInt($("#sorteo-cant").value, 10) || 1);
     const soloVendidos = $("#sorteo-vendidos").checked;
     const msg = $("#sorteo-msg");
     if (soloVendidos && !state.ventasGlobal.length) { msg.textContent = "Todavía no hay números vendidos para sortear."; return; }
     msg.textContent = "";
-    $("#sorteo-ganadores").innerHTML = "";
-    btn.disabled = true; btn.textContent = "🎰 Sorteando...";
     const ganadores = elegirGanadores(cant, soloVendidos);
-    await animarReel(ganadores[0].numero, soloVendidos);
-    mostrarGanadores(ganadores);
-    btn.disabled = false; btn.textContent = "🎰 Sortear de nuevo";
+    state._sorteo = { ganadores, idx: 0, soloVendidos };
+    abrirStage();
+    revelarSiguiente();
   });
 
   // Asignar rango

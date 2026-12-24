@@ -124,6 +124,34 @@ body{
 .ganador-nombre{font-weight:700; font-size:1.05rem}
 @keyframes pop{from{opacity:0; transform:scale(.85)} to{opacity:1; transform:scale(1)}}
 
+/* Escenario de sorteo a pantalla completa (para grabar) */
+.stage{position:fixed; inset:0; z-index:60; background:radial-gradient(circle at 50% 28%, #9a2a2b, #4a0f10 78%); display:flex; align-items:center; justify-content:center; padding:20px; color:#fff; padding-top:calc(20px + env(safe-area-inset-top))}
+.stage-close{position:absolute; top:14px; right:18px; background:rgba(255,255,255,.18); color:#fff; border:0; width:44px; height:44px; border-radius:50%; font-size:1.7rem; cursor:pointer; line-height:1; z-index:2}
+.stage-inner{width:100%; max-width:660px; text-align:center}
+.stage-brand{font-size:1.7rem; font-weight:800; margin-bottom:4px}
+.stage-sub{opacity:.85; min-height:22px; margin-bottom:8px}
+.stage-count{font-size:7rem; font-weight:900; line-height:1; margin:18px 0; text-shadow:0 6px 24px rgba(0,0,0,.35)}
+@keyframes countpop{0%{opacity:0; transform:scale(2.3)} 40%{opacity:1; transform:scale(1)} 100%{opacity:0; transform:scale(.55)}}
+.stage-reel-wrap{height:124px; max-width:620px; margin:20px auto}
+.stage .reel-cell{flex:0 0 120px; width:120px; font-size:2.4rem}
+.reel-flash{animation:reelflash .45s ease-out 2}
+@keyframes reelflash{50%{filter:brightness(1.7)}}
+.stage-winner{opacity:0; transform:scale(.55); transition:all .55s cubic-bezier(.2,1.5,.4,1)}
+.stage-winner.show{opacity:1; transform:scale(1)}
+.win-label{font-size:1.4rem; font-weight:700; margin-bottom:4px}
+.win-num{font-size:6rem; font-weight:900; line-height:1; font-variant-numeric:tabular-nums; text-shadow:0 8px 30px rgba(0,0,0,.45); margin:2px 0}
+.win-nombre{font-size:2rem; font-weight:800; margin-top:10px}
+.win-sub{opacity:.9; margin-top:4px}
+.stage-controls{margin-top:24px; min-height:52px}
+.btn-lg{font-size:1.2rem; padding:14px 30px; background:#ffb703; color:#3a2c00}
+.btn-lg:hover{background:#ffc733}
+@media(max-width:560px){
+  .stage-count{font-size:5rem}
+  .win-num{font-size:4.2rem}
+  .win-nombre{font-size:1.5rem}
+  .stage .reel-cell{flex-basis:92px; width:92px; font-size:1.9rem}
+}
+
 /* ---------- Carrito ---------- */
 .cart-bar{
   position:fixed; left:0; right:0; bottom:0; z-index:6;
