@@ -42,6 +42,13 @@ body{
 .auth-msg{margin:12px 0 0; font-size:.9rem; color:var(--muted)}
 .auth-msg.error{color:var(--rojo)}
 
+/* ---------- Mantenimiento ---------- */
+.mant-box{width:100%; max-width:400px; text-align:center}
+.mant-box h1{font-size:1.5rem; margin:10px 0 6px}
+.mant-icon{font-size:3.4rem; line-height:1}
+#mant-actions{margin-top:16px}
+.mant-toggle{margin:4px 0 14px; padding:10px 12px; border:1px solid var(--borde); border-radius:10px; background:#fff}
+
 /* ---------- Topbar / nav ---------- */
 .topbar{
   position:sticky; top:0; z-index:5; display:flex; align-items:center; justify-content:space-between;
